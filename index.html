@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <title>Task Master</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./task.png" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-maskable.svg" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background-color: #0f172a;
+        color: #e2e8f0;
+        font-family: Inter, system-ui, sans-serif;
+      }
+
+      .priority-high {
+        border-left: 4px solid #ef4444;
+      }
+
+      .priority-medium {
+        border-left: 4px solid #f59e0b;
+      }
+
+      .priority-low {
+        border-left: 4px solid #3b82f6;
+      }
+
+      .priority-badge-high {
+        background-color: rgba(239, 68, 68, 0.1);
+        color: #fca5a5;
+      }
+
+      .priority-badge-medium {
+        background-color: rgba(245, 158, 11, 0.1);
+        color: #fcd34d;
+      }
+
+      .priority-badge-low {
+        background-color: rgba(59, 130, 246, 0.1);
+        color: #93c5fd;
+      }
+
+      .task-item {
+        transition: all 0.2s ease;
+      }
+
+      .task-item:hover {
+        transform: translateX(4px);
+        background-color: rgba(30, 41, 59, 0.8);
+      }
+
+      .task-item.completed {
+        opacity: 0.6;
+      }
+
+      .fab {
+        position: fixed;
+        bottom: 2rem;
+        right: 2rem;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background-color: #06b6d4;
+        color: white;
+        border: none;
+        font-size: 1.5rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 12px rgba(6, 182, 212, 0.4);
+        transition: all 0.3s ease;
+        z-index: 40;
+      }
+
+      .fab:hover {
+        background-color: #0891b2;
+        transform: scale(1.1);
+        box-shadow: 0 6px 20px rgba(6, 182, 212, 0.6);
+      }
+
+      .fab:active {
+        transform: scale(0.95);
+      }
+
+      .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.7);
+        z-index: 50;
+        animation: fadeIn 0.3s ease;
+      }
+
+      .modal.active {
+        display: flex;
+        align-items: flex-end;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      @keyframes slideUp {
+        from {
+          transform: translateY(100%);
+        }
+        to {
+          transform: translateY(0);
+        }
+      }
+
+      .modal-content {
+        width: 100%;
+        max-width: 500px;
+        background-color: #1e293b;
+        border-radius: 24px 24px 0 0;
+        padding: 24px;
+        animation: slideUp 0.3s ease;
+      }
+
+      @media (min-width: 640px) {
+        .modal {
+          align-items: center;
+        }
+
+        .modal-content {
+          border-radius: 16px;
+          max-width: 450px;
+        }
+      }
+
+      .notification-toast {
+        position: fixed;
+        bottom: 2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background-color: #1e293b;
+        color: #e2e8f0;
+        padding: 12px 20px;
+        border-radius: 8px;
+        border-left: 4px solid #06b6d4;
+        z-index: 60;
+        animation: slideUp 0.3s ease;
+        display: none;
+        max-width: 90%;
+      }
+
+      .notification-toast.show {
+        display: block;
+      }
+
+      .empty-state {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem 1rem;
+        text-align: center;
+      }
+
+      .empty-state-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.4;
+      }
+    </style>
+  </head>
+  <body class="bg-slate-900">
+    <!-- Header -->
+    <header
+      class="border-b border-slate-700 bg-slate-800 p-4 sticky top-0 z-30"
+    >
+      <div class="max-w-4xl mx-auto">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-bold text-cyan-400">✓ Task Master</h1>
+            <p class="text-xs text-slate-400 mt-1">
+              Stay organized, stay productive
+            </p>
+          </div>
+          <button
+            id="notificationToggleBtn"
+            class="px-3 py-1 rounded-lg text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition"
+            type="button"
+          >
+            <span id="notificationStatus">Notifications Off</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-4xl mx-auto p-4 pb-24">
+      <!-- Stats Section -->
+      <section class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-slate-800 rounded-lg p-3 border border-slate-700">
+          <p class="text-slate-400 text-xs font-semibold uppercase">Total</p>
+          <p id="statTotal" class="text-2xl font-bold text-cyan-400">0</p>
+        </div>
+        <div class="bg-slate-800 rounded-lg p-3 border border-slate-700">
+          <p class="text-slate-400 text-xs font-semibold uppercase">Due Soon</p>
+          <p id="statDueSoon" class="text-2xl font-bold text-amber-400">0</p>
+        </div>
+        <div class="bg-slate-800 rounded-lg p-3 border border-slate-700">
+          <p class="text-slate-400 text-xs font-semibold uppercase">
+            Completed
+          </p>
+          <p id="statCompleted" class="text-2xl font-bold text-emerald-400">
+            0
+          </p>
+        </div>
+      </section>
+
+      <!-- Task List -->
+      <section class="space-y-2">
+        <h2 class="text-sm font-semibold text-slate-400 uppercase px-2 mb-3">
+          Your Tasks
+        </h2>
+        <div id="taskContainer" class="space-y-2">
+          <div class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <p class="text-slate-400">
+              No tasks yet. Create one to get started!
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Action Button -->
+    <button id="addTaskFab" class="fab" type="button" title="Add new task">
+      +
+    </button>
+
+    <!-- Add Task Modal -->
+    <div id="addTaskModal" class="modal">
+      <div class="modal-content">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-bold text-white">Create Task</h2>
+          <button
+            id="closeModalBtn"
+            class="text-slate-400 hover:text-white text-2xl leading-none"
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+
+        <form id="taskFormModal" class="space-y-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-2">
+              Task Title
+            </label>
+            <input
+              id="inputTaskTitle"
+              type="text"
+              placeholder="e.g., Buy groceries"
+              class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block text-sm font-semibold text-slate-300 mb-2">
+              Priority
+            </label>
+            <select
+              id="inputTaskPriority"
+              class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+            >
+              <option value="low">🔵 Low</option>
+              <option value="medium" selected>🟠 Medium</option>
+              <option value="high">🔴 High</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-sm font-semibold text-slate-300 mb-2">
+                Date
+              </label>
+              <input
+                id="inputTaskDate"
+                type="date"
+                class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+                required
+              />
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-slate-300 mb-2">
+                Time
+              </label>
+              <input
+                id="inputTaskTime"
+                type="time"
+                class="w-full px-4 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="flex gap-3 pt-4">
+            <button
+              type="button"
+              id="cancelModalBtn"
+              class="flex-1 px-4 py-2 bg-slate-700 text-slate-300 rounded-lg font-semibold hover:bg-slate-600 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg font-semibold hover:bg-cyan-500 transition"
+            >
+              Create Task
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="notificationToast" class="notification-toast"></div>
+
+    <!-- Scripts -->
+    <script src="./idb.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
